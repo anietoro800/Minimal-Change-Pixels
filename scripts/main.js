@@ -46,8 +46,6 @@ var CONFIG = {
 // ── 1. Study Area ─────────────────────────────────────────────────────────────
 
 // Define your area of interest here, e.g.:
-//   var aoi = ee.Geometry.Rectangle([-80.5, 43.0, -79.0, 44.0]);
-//   var aoi = ee.FeatureCollection('projects/your-project/assets/your-aoi');
 var aoi = ee.Geometry.Rectangle([-80.5, 43.0, -79.0, 44.0]); // ← replace with your AOI
 
 Map.centerObject(aoi, 7);
@@ -198,15 +196,7 @@ var stableMask = maxChangeProb.lte(CONFIG.maxChangeProbability)
 // Apply the mask so only stable pixels are written to the export asset.
 var stablePixels = stableMask.updateMask(stableMask);
 
-// ── 8. Visualise ──────────────────────────────────────────────────────────────
-
-Map.addLayer(
-  stablePixels,
-  { palette: ['00FF00'] },
-  'Stable pixels (change prob ≤ 1 %)'
-);
-
-// ── 9. Export ─────────────────────────────────────────────────────────────────
+// ── 8. Export ─────────────────────────────────────────────────────────────────
 
 Export.image.toAsset({
   image:       stablePixels,
