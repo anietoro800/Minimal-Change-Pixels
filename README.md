@@ -1,12 +1,12 @@
 # Minimal Change Pixels
 
-A Google Earth Engine script for finding pixels that have stayed spectrally stable across a 40-year Landsat time series. The idea is simple: if you have training data for one year, you can reuse it for other years — but only for pixels where the land cover actually hasn't changed. This script finds those pixels.
+A Google Earth Engine script for finding pixels that have stayed spectrally stable across a 40-year Landsat time series. The idea is simple: if you have training data for one year, you can reuse it for other years — but only for pixels where the land cover actually hasn't changed. This script helps you find those pixels.
 
 ## Background
 
-Collecting labelled training data for every year in a long time series isn't realistic. A common workaround is to take contemporary reference data and project it across years, which only holds up for pixels that were never disturbed.
+Collecting labelled training data for every year in a long time series is not realistic. A common workaround is to take contemporary reference data and project it across years, which only holds up for pixels that have never experienced actual change.
 
-CCDC fits a harmonic regression model to each pixel's reflectance over time and flags breakpoints where the spectral signal deviates from the expected seasonal pattern. Pixels that never trigger a breakpoint — or where the cumulative change probability stays below 1% — are treated as temporally stable and safe to reuse as training data across time.
+CCDC (Zhu and Woodcock, 2014) fits a harmonic regression model to each pixel's reflectance over time and flags breakpoints where the spectral signal deviates from the expected seasonal pattern. Pixels that never trigger a breakpoint, or where the cumulative change probability stays below 1%, are treated as temporally stable and safe to reuse as training data across time.
 
 ## What the script does
 
@@ -26,13 +26,6 @@ CCDC fits a harmonic regression model to each pixel's reflectance over time and 
 | `lambda` | 0.002 | Regularisation — keeps the model from overfitting |
 | `maxIterations` | 25 000 | Fitting iteration cap |
 
-## Usage
-
-1. Open the [GEE Code Editor](https://code.earthengine.google.com).
-2. Copy [`scripts/main.js`](scripts/main.js) into a new script.
-3. Update the `aoi` variable and `CONFIG.export.assetId` for your study area.
-4. Run — stable pixels show up green on the map and an export task gets queued.
-
 ## Output
 
 A 30 m binary raster exported to your GEE Assets. Use it as a mask to filter any reference dataset down to stable locations before training a classifier.
@@ -40,7 +33,7 @@ A 30 m binary raster exported to your GEE Assets. Use it as a mask to filter any
 ## Dependencies
 
 - Google Earth Engine account
-- Landsat Collection 2 Level-2:
+- Landsat Collection 2 Level-2 Tier 1:
   - `LANDSAT/LT05/C02/T1_L2` — Landsat 5
   - `LANDSAT/LE07/C02/T1_L2` — Landsat 7
   - `LANDSAT/LC08/C02/T1_L2` — Landsat 8
