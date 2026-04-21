@@ -1,6 +1,6 @@
 # Minimal Change Pixels
 
-A Google Earth Engine script for finding pixels that have stayed spectrally stable across a 40-year Landsat time series. The idea is simple: if you have training data for one year, you can reuse it for other years, but only for pixels where the land cover actually hasn't changed over the entire time series. This script helps you find those pixels.
+A Google Earth Engine script for finding pixels that have stayed spectrally stable across a 40-year Landsat time series. The idea is simple: if you have training data for one year, you can reuse it for other years, but only for pixels where the land cover actually hasn't changed over the entire time series. This script helps you find those pixels, inspired by the methodology of Amani et al. (2022). 
 
 ## Background
 
@@ -40,5 +40,7 @@ A 30 m binary raster exported to your GEE Assets. Use it as a mask to filter any
   - `LANDSAT/LC09/C02/T1_L2` — Landsat 9
 
 ## Citation
+
+> Amani, M., Kakooei, M., Ghorbanian, A., Warren, R., Mahdavi, S., Brisco, B., Moghimi, A., Bourgeau-Chavez, L., Toure, S., Paudel, A., Sulaiman, A., & Post, R. (2022). Forty years of wetland status and trends analyses in the Great Lakes using Landsat archive imagery and Google Earth Engine. *Remote Sensing*, 14(15), Article 3778. https://doi.org/10.3390/rs14153778
 
 > Zhu, Z., & Woodcock, C. E. (2014). Continuous change detection and classification of land cover using all available Landsat data. *Remote Sensing of Environment*, 144, 152–171. https://doi.org/10.1016/j.rse.2014.01.011
