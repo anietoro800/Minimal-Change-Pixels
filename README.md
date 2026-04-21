@@ -1,12 +1,12 @@
 # Minimal Change Pixels
 
-A Google Earth Engine script for finding pixels that have stayed spectrally stable across a 40-year Landsat time series. The idea is simple: if you have training data for one year, you can reuse it for other years — but only for pixels where the land cover actually hasn't changed. This script helps you find those pixels.
+A Google Earth Engine script for finding pixels that have stayed spectrally stable across a 40-year Landsat time series. The idea is simple: if you have training data for one year, you can reuse it for other years, but only for pixels where the land cover actually hasn't changed over the entire time series. This script helps you find those pixels.
 
 ## Background
 
-Collecting labelled training data for every year in a long time series is not realistic. A common workaround is to take contemporary reference data and project it across years, which only holds up for pixels that have never experienced actual change.
+Collecting labelled training data for every year in a long time series is not realistic (and also extremely complex if you decide to extend your analysis period back into the 80s and 90s). A proposed workaround is to take contemporary reference data and project it across your entire study period. This strategy, however, only holds up for pixels that have never experienced actual change.
 
-CCDC (Zhu and Woodcock, 2014) fits a harmonic regression model to each pixel's reflectance over time and flags breakpoints where the spectral signal deviates from the expected seasonal pattern. Pixels that never trigger a breakpoint, or where the cumulative change probability stays below 1%, are treated as temporally stable and safe to reuse as training data across time.
+To find those pixels we can use the CCD algorithm (Zhu and Woodcock, 2014), which fits a harmonic regression model to each pixel's reflectance over time and flags breakpoints where the spectral signal deviates from the expected seasonal pattern. Pixels that never trigger a breakpoint, or where the cumulative change probability is low enough, are treated as temporally stable and safe to reuse as training data across time.
 
 ## What the script does
 
