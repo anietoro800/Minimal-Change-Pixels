@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" role="img" aria-labelledby="title desc">
+  <title id="title">Minimal Change Pixels workflow</title>
+  <desc id="desc">Landsat observations are preprocessed, modelled with CCDC, checked with diagnostics, and screened into stable candidate pixels.</desc>
+  <rect width="960" height="220" fill="#f8fafc"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <g fill="#e0f2fe" stroke="#0369a1" stroke-width="2">
+      <rect x="30" y="65" width="180" height="90" rx="10"/>
+      <rect x="270" y="65" width="180" height="90" rx="10"/>
+      <rect x="510" y="65" width="180" height="90" rx="10"/>
+      <rect x="750" y="65" width="180" height="90" rx="10"/>
+    </g>
+    <g fill="#0f172a" font-size="19" font-weight="700">
+      <text x="120" y="101">Landsat 5–9</text>
+      <text x="360" y="101">Preprocessing</text>
+      <text x="600" y="101">CCDC</text>
+      <text x="840" y="93">Stable candidate</text>
+      <text x="840" y="118">pixels</text>
+    </g>
+    <g fill="#334155" font-size="14">
+      <text x="120" y="128">1984–2025 observations</text>
+      <text x="360" y="128">QA mask, scaling, indices</text>
+      <text x="600" y="128">breaks + observation count</text>
+      <text x="840" y="142">auditable screening mask</text>
+    </g>
+    <g stroke="#0369a1" stroke-width="3" fill="none">
+      <path d="M215 110 H258"/><path d="M455 110 H498"/><path d="M695 110 H738"/>
+    </g>
+    <g fill="#0369a1">
+      <path d="M258 110 l-12 -7 v14 z"/><path d="M498 110 l-12 -7 v14 z"/><path d="M738 110 l-12 -7 v14 z"/>
+    </g>
+  </g>
+</svg>
