@@ -1,0 +1,18 @@
+{
+  "run_date": "2026-08-26",
+  "earth_engine_project": "ee-anietoro800",
+  "aoi_bbox_wgs84": [-79.69, 43.56, -79.67, 43.58],
+  "analysis_period": ["1984-01-01", "2025-12-31"],
+  "minimum_total_observations": 40,
+  "landsat_scene_counts": {
+    "landsat_5": 688,
+    "landsat_7": 663,
+    "landsat_8": 227,
+    "landsat_9": 85,
+    "combined": 1663
+  },
+  "evaluated_area_km2": 3.591903281495578,
+  "no_detected_break_area_km2": 1.9447119914615403,
+  "no_detected_break_share_percent": 54.14154666914671,
+  "interpretation": "Portfolio demonstration result. No detected CCDC break is a screening outcome, not independent confirmation that land cover was unchanged."
+}
