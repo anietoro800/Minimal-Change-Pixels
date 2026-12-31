@@ -1,70 +1,73 @@
 # Minimal Change Pixels
 
-A Google Earth Engine script that finds Landsat pixels with no detected change between 1984 and 2025. If you only have training data for one year, these are the pixels where it makes sense to reuse the labels for other years.
+A Google Earth Engine script that finds places where the land cover hasn't visibly changed since 1984, using Landsat satellite images.
 
-## Background
+It's meant for people mapping land cover over several decades. To train a classifier you need labelled points ("this is forest", "this is cropland"), and usually those only exist for recent years. If a spot hasn't changed since 1984, a label from today also works for 1984 and every year in between. This script tells you which spots those are.
 
-Collecting labelled training data for every year of a long time series isn't realistic, especially once you go back into the 80s and 90s. One workaround is to take recent reference data and apply it to the whole study period, but that only works where the land cover has stayed the same.
+![Landsat images of Mississauga, Ontario in September 1985 and September 2024. Most of the fields and building sites in 1985 are housing by 2024. A box marks the demo area.](docs/demo_area.jpg)
 
-To find those places, the script runs CCDC (Zhu and Woodcock, 2014) on every pixel. CCDC fits a seasonal curve to the pixel's reflectance and records a break when new observations stop following it. Pixels with no breaks are kept. The idea comes from Amani et al. (2022), who mapped 40 years of wetland change in the Great Lakes.
+*Mississauga, Ontario, from Landsat 5 and Landsat 8. A label collected in one of the new neighbourhoods today would be wrong for 1985. One collected in the woods along the river would probably still be right.*
 
-![Two simulated pixel time series. The first follows the same seasonal curve from 1984 to 2025 and is kept. The second shifts in 2003, which CCDC records as a break, so it is dropped.](docs/ccdc_example.svg)
+## How it works
 
-*Simulated data, to show what CCDC looks for.*
+1. Loads every Landsat 5, 7, 8 and 9 image of your area from 1984 to 2025 and removes clouds, shadows and snow.
+2. Calculates four indices that help separate vegetation (EVI), water (MNDWI), built-up land (NDBI) and moisture (MSI).
+3. Runs CCDC (Continuous Change Detection and Classification) on each 30 m pixel, using those indices plus the green, red and infrared bands. CCDC learns the pixel's normal seasonal pattern and records a break when several images in a row stop matching it.
+4. Keeps the pixels that never had a break. Pixels with fewer than 40 clear images are left out, because there isn't enough data to tell.
 
-## What the script does
-
-1. Loads Landsat 5, 7, 8 and 9 surface reflectance (Collection 2 Level-2, Tier 1).
-2. Masks clouds, cloud shadow, snow, fill and saturated pixels, then applies the scale factors.
-3. Calculates EVI, MNDWI, NDBI and MSI for each image.
-4. Runs CCDC on nine bands: green, red, NIR, SWIR1, SWIR2 and the four indices.
-5. Keeps pixels with no break and at least 40 clear observations.
+I got the idea from Amani et al. (2022), who mapped wetlands across the Great Lakes over 40 years of Landsat images. CCDC is from Zhu and Woodcock (2014) and is built into Earth Engine.
 
 ## Usage
 
-1. Copy [`scripts/main.js`](scripts/main.js) into a new script in the [Code Editor](https://code.earthengine.google.com).
-2. Change `aoi` to your study area, or leave it as is to run the demo.
-3. Set `CONFIG.export.assetId` to a path in your own project.
+You need an [Earth Engine](https://earthengine.google.com) account.
+
+1. Paste [`scripts/main.js`](scripts/main.js) into the [Code Editor](https://code.earthengine.google.com).
+2. Set `aoi` to the area you want, or leave it to run the demo.
+3. In `CONFIG.export.assetId`, replace `your-project` with the name of your Earth Engine project. The result gets saved there.
 4. Run it, then start the export from the Tasks panel.
 
-Stable pixels show up in green. The break and observation count layers are turned off by default. If the map runs out of memory, use the export instead.
+Stable pixels show up in green on the map. If the map gives a memory error, skip it and use the export.
+
+Once the export is done, you can use it to filter your labelled points. Here `labels` is your own point collection:
+
+```js
+var stable = ee.Image('projects/your-project/assets/MinimalChangePixelsDiagnostics')
+  .select('stable');
+
+var stableLabels = stable
+  .sampleRegions({collection: labels, scale: 30, geometries: true})
+  .filter(ee.Filter.eq('stable', 1));
+```
 
 ## Output
 
-A 30 m image with three bands:
-
 | Band | Description |
 |---|---|
-| `stable` | 1 if the pixel has no break and at least 40 observations, otherwise 0 |
-| `max_change_flag` | Highest `changeProb` value across the pixel's segments, saved as an integer. 1 means CCDC found a break |
-| `total_observations` | Number of observations used in the CCDC fits |
-
-`changeProb` is CCDC's pseudo-probability that a break is real. A pixel only counts as stable if it is 0 in every segment.
+| `stable` | 1 if the pixel had no break and has at least 40 clear images, otherwise 0 |
+| `max_change_flag` | 1 if CCDC found a break, otherwise 0 |
+| `total_observations` | How many clear images CCDC used for the pixel |
 
 ## Demo
 
-The demo area is about 3.6 km² of suburban Mississauga, Ontario. I ran it on August 26, 2026 with 1,663 Landsat scenes. 3.59 km² had enough observations, and 1.94 km² of that (54%) had no break. The full numbers are in [`results/demo_summary.json`](results/demo_summary.json).
+The script is set up to run on the box in the images above, about 3.6 km² of Mississauga. It covers new housing as well as woods that were already there in 1985, so it's a good place to try the script before switching to your own area.
 
-I haven't checked these pixels against reference data, so 54% is not an accuracy figure.
+## Settings
 
-## Parameters
+These are at the top of the script, along with the start and end dates. They're Earth Engine's defaults, except `minTotalObservations`. I set that to 40, which is about one clear image per year.
 
-| Parameter | Value | What it controls |
+| Setting | Value | What it does |
 |---|---:|---|
-| `minObservations` | 6 | Observations needed to flag a change |
-| `chiSquareProbability` | 0.99 | Threshold for detecting a change. Higher values flag fewer changes |
-| `minNumOfYearsScaler` | 1.33 | Minimum number of years before a new fit |
-| `lambda` | 20 | LASSO regularization, to limit overfitting |
-| `maxIterations` | 25000 | Maximum LASSO iterations |
-| `minTotalObservations` | 40 | Observations a pixel needs to be considered at all |
-
-The first five are Earth Engine's defaults. `minTotalObservations` is my own cutoff, so check the observation count layer before using it somewhere else.
+| `minObservations` | 6 | How many images in a row have to look different before it counts as a break |
+| `chiSquareProbability` | 0.99 | How different they have to look. Raise it to get fewer breaks |
+| `minNumOfYearsScaler` | 1.33 | How many years of images CCDC needs before it fits a new pattern. Raise it to make it wait longer |
+| `lambda` | 20 | Keeps the seasonal pattern from following noise. Higher values smooth it more |
+| `maxIterations` | 25000 | Limit on how long the fitting can run |
+| `minTotalObservations` | 40 | Fewest clear images a pixel can have. Raise it if you want to be stricter |
 
 ## Limitations
 
-- CCDC can miss slow trends, short events and small changes, so a pixel with no break may still have changed.
-- The Landsat sensors aren't harmonized. Bands are only renamed to match, so differences between sensors are still in the data.
-- Check the labels on stable pixels against imagery or field data before training with them.
+- CCDC can miss slow changes, like a forest gradually thinning out, and changes smaller than a pixel. Look at a sample of your points in older imagery before training on them.
+- The older Landsat sensors measure colour slightly differently from the newer ones, and the script doesn't correct for that. It could cause some false breaks.
 
 ## References
 
@@ -72,8 +75,6 @@ Amani, M., Kakooei, M., Ghorbanian, A., Warren, R., Mahdavi, S., Brisco, B., Mog
 
 Zhu, Z., & Woodcock, C. E. (2014). Continuous change detection and classification of land cover using all available Landsat data. *Remote Sensing of Environment*, 144, 152–171. https://doi.org/10.1016/j.rse.2014.01.011
 
-Earth Engine docs: [CCDC function](https://developers.google.com/earth-engine/apidocs/ee-algorithms-temporalsegmentation-ccdc), [CCDC output bands](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_GLOBAL_CCDC_V1)
-
 ## License
 
-[MIT](LICENSE). Landsat data courtesy of the U.S. Geological Survey.
+[MIT](LICENSE). Landsat images courtesy of the U.S. Geological Survey.

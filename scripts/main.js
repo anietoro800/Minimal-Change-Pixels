@@ -32,7 +32,7 @@ var CONFIG = {
   }
 };
 
-// Demo area: suburban Mississauga, Ontario. Kept small so it runs quickly.
+// Demo area: part of Mississauga, Ontario.
 var aoi = ee.Geometry.Rectangle([-79.69, 43.56, -79.67, 43.58]);
 Map.centerObject(aoi, 11);
 Map.addLayer(aoi, {color: 'f03b20'}, 'Area of interest', false);
