@@ -1,13 +1,10 @@
 /**
- * Minimal Change Pixels — CCDC stability-screening demonstration
+ * Minimal Change Pixels
  *
- * Identifies Landsat pixels for which CCDC records no temporal break over a
- * four-decade observation period. The output is a screening mask, not proof
- * that land cover never changed: gradual change, short-lived disturbance, or
- * change below the model's detection threshold may remain.
+ * Finds Landsat pixels with no CCDC break between 1984 and 2025.
+ * CCDC can miss slow or small changes, so check the results before using them.
  *
- * The default AOI is deliberately small so the script can be run as a public
- * demonstration. Replace `aoi` and the export asset ID for project use.
+ * To run it somewhere else, change `aoi` and CONFIG.export.assetId.
  */
 
 var CONFIG = {
@@ -35,7 +32,7 @@ var CONFIG = {
   }
 };
 
-// Mixed urban, agricultural, and lake-shore land cover near Toronto, Canada.
+// Demo area: suburban Mississauga, Ontario. Kept small so it runs quickly.
 var aoi = ee.Geometry.Rectangle([-79.69, 43.56, -79.67, 43.58]);
 Map.centerObject(aoi, 11);
 Map.addLayer(aoi, {color: 'f03b20'}, 'Area of interest', false);
@@ -107,8 +104,8 @@ var ccdResults = ee.Algorithms.TemporalSegmentation.Ccdc({
   maxIterations: CONFIG.ccdc.maxIterations
 });
 
-// changeProb is a per-segment break indicator: 1 when a break is detected and
-// 0 when it is not. It is not a continuous probability raster.
+// changeProb is the pseudo-probability that a segment's break is real.
+// Stable pixels need 0 in every segment, so take the max.
 var maxChangeFlag = ccdResults.select('changeProb')
   .arrayReduce(ee.Reducer.max(), [0])
   .arrayGet([0])
@@ -152,7 +149,7 @@ print('Stable area (km²)', stableArea.divide(1e6));
 print('Evaluated area meeting observation threshold (km²)', evaluatedArea.divide(1e6));
 print('Stable share of evaluated area (%)', stableArea.divide(evaluatedArea).multiply(100));
 
-// Update CONFIG.export.assetId before starting the task in the Tasks panel.
+// Set CONFIG.export.assetId first, then start this from the Tasks panel.
 Export.image.toAsset({
   image: diagnostics,
   description: CONFIG.export.description,
