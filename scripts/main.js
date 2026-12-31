@@ -10,9 +10,10 @@
 var CONFIG = {
   startDate: '1984-01-01',
   endDate: '2025-12-31',
+  landsat7EndDate: '2017-01-01',  // Its orbit has drifted since 2017.
   ccdcBands: [
     'GREEN', 'RED', 'NIR', 'SWIR1', 'SWIR2',
-    'EVI', 'MNDWI', 'NDBI', 'MSI'
+    'EVI', 'MNDWI', 'NDBI'
   ],
   tmaskBands: ['GREEN', 'SWIR1'],
   ccdc: {
@@ -20,7 +21,9 @@ var CONFIG = {
     chiSquareProbability: 0.99,
     minNumOfYearsScaler: 1.33,
     dateFormat: 1,
-    lambda: 20,
+    // Earth Engine's default is 20, for reflectance stored as 0-10000.
+    // Reflectance here is 0-1, so it is 20 / 10000.
+    lambda: 0.002,
     maxIterations: 25000
   },
   minTotalObservations: 40,
@@ -44,22 +47,48 @@ function maskInvalidPixels(image) {
   return image.updateMask(clear).updateMask(unsaturated);
 }
 
+// Scenes from the same satellite, orbit path and day share a key.
+function overpassKey(image) {
+  return ee.String(image.get('SPACECRAFT_ID'))
+    .cat('_').cat(ee.Number(image.get('WRS_PATH')).toInt().format('%d'))
+    .cat('_').cat(ee.String(image.get('DATE_ACQUIRED')));
+}
+
 function preprocessImage(image, rawBands, commonNames) {
   var scaled = image.select(rawBands)
     .multiply(0.0000275)
     .add(-0.2)
     .rename(commonNames);
 
-  var evi = scaled.expression(
-    '2.5 * ((NIR - RED) / (NIR + 6 * RED - 7.5 * BLUE + 1))',
-    {NIR: scaled.select('NIR'), RED: scaled.select('RED'), BLUE: scaled.select('BLUE')}
-  ).rename('EVI');
-  var mndwi = scaled.normalizedDifference(['GREEN', 'SWIR1']).rename('MNDWI');
-  var ndbi = scaled.normalizedDifference(['SWIR1', 'NIR']).rename('NDBI');
-  var msi = scaled.select('SWIR1').divide(scaled.select('NIR')).rename('MSI');
+  return ee.Image(scaled.copyProperties(image, ['system:time_start']))
+    .set('overpass_key', overpassKey(image));
+}
 
-  return scaled.addBands([evi, mndwi, ndbi, msi])
-    .copyProperties(image, ['system:time_start']);
+// Neighbouring Landsat scenes overlap, so one overpass can cover a pixel twice.
+// Join them so CCDC doesn't count the same observation two times.
+function mosaicOverpasses(scenes) {
+  var grouped = ee.Join.saveAll({matchesKey: 'same_overpass'}).apply({
+    primary: scenes.distinct('overpass_key'),
+    secondary: scenes,
+    condition: ee.Filter.equals({leftField: 'overpass_key', rightField: 'overpass_key'})
+  });
+  return ee.ImageCollection(grouped).map(function(image) {
+    return ee.ImageCollection.fromImages(image.get('same_overpass')).mosaic()
+      .copyProperties(image, ['system:time_start']);
+  });
+}
+
+// Reflectance over dark water can be slightly negative, and normalizedDifference
+// masks negative inputs. Raising them to a small positive number keeps the pixel.
+function addIndices(image) {
+  var floored = image.select(commonBands).max(0.0001);
+  var evi = floored.expression(
+    '2.5 * ((NIR - RED) / (NIR + 6 * RED - 7.5 * BLUE + 1))',
+    {NIR: floored.select('NIR'), RED: floored.select('RED'), BLUE: floored.select('BLUE')}
+  ).rename('EVI');
+  var mndwi = floored.normalizedDifference(['GREEN', 'SWIR1']).rename('MNDWI');
+  var ndbi = floored.normalizedDifference(['SWIR1', 'NIR']).rename('NDBI');
+  return image.addBands([evi, mndwi, ndbi]);
 }
 
 function preprocessCollection(collectionId, rawBands, commonNames) {
@@ -77,11 +106,14 @@ var bandsL89 = ['SR_B2', 'SR_B3', 'SR_B4', 'SR_B5', 'SR_B6', 'SR_B7'];
 var commonBands = ['BLUE', 'GREEN', 'RED', 'NIR', 'SWIR1', 'SWIR2'];
 
 var landsat5 = preprocessCollection('LANDSAT/LT05/C02/T1_L2', bandsL57, commonBands);
-var landsat7 = preprocessCollection('LANDSAT/LE07/C02/T1_L2', bandsL57, commonBands);
+var landsat7 = preprocessCollection('LANDSAT/LE07/C02/T1_L2', bandsL57, commonBands)
+  .filterDate('1999-01-01', CONFIG.landsat7EndDate);
 var landsat8 = preprocessCollection('LANDSAT/LC08/C02/T1_L2', bandsL89, commonBands);
 var landsat9 = preprocessCollection('LANDSAT/LC09/C02/T1_L2', bandsL89, commonBands);
 
-var allLandsat = landsat5.merge(landsat7).merge(landsat8).merge(landsat9)
+var allScenes = landsat5.merge(landsat7).merge(landsat8).merge(landsat9);
+var allLandsat = mosaicOverpasses(allScenes)
+  .map(addIndices)
   .sort('system:time_start');
 
 print('Landsat scene counts', ee.Dictionary({
@@ -89,7 +121,8 @@ print('Landsat scene counts', ee.Dictionary({
   Landsat_7: landsat7.size(),
   Landsat_8: landsat8.size(),
   Landsat_9: landsat9.size(),
-  combined: allLandsat.size()
+  combined: allScenes.size(),
+  unique_overpasses: allLandsat.size()
 }));
 
 var ccdResults = ee.Algorithms.TemporalSegmentation.Ccdc({
@@ -105,10 +138,11 @@ var ccdResults = ee.Algorithms.TemporalSegmentation.Ccdc({
 });
 
 // changeProb is the pseudo-probability that a segment's break is real.
-// Stable pixels need 0 in every segment, so take the max.
+// Stable pixels need 0 in every segment, so flag any value above 0.
 var maxChangeFlag = ccdResults.select('changeProb')
   .arrayReduce(ee.Reducer.max(), [0])
   .arrayGet([0])
+  .gt(0)
   .rename('max_change_flag');
 
 var totalObservations = ccdResults.select('numObs')
